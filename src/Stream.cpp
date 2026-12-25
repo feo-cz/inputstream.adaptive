@@ -89,6 +89,12 @@ void SESSION::CStream::LinkStream(std::shared_ptr<CStream> mainStream, int strea
 
 void SESSION::CStream::UnlinkStream()
 {
+  // The reader of an included stream may still be working on its async thread, so wait for it to exit
+  // before it is deleted here or replaced by the next LinkStream call.
+  // The other streams must not wait here: their downloads are not stopped yet, see Disable method
+  if (m_streamReader && m_adStream.getRepresentation()->IsIncludedStream())
+    m_streamReader->WaitReadSampleAsyncComplete();
+
   if (auto linkStream = m_linkedStream.lock()) // check pointer validity
   {
     ISampleReader* linkStreamReader = linkStream->GetReader();
